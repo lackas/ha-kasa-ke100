@@ -1,0 +1,10 @@
+{
+  "domain": "kasa_ke100",
+  "name": "Kasa KE100 (Cloud)",
+  "codeowners": [],
+  "config_flow": true,
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "requirements": [],
+  "version": "0.1.0"
+}

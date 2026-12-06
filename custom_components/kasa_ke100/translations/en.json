@@ -1,0 +1,34 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kasa account",
+        "description": "Logs in once to the TP-Link cloud. Every login sends the account a security email.",
+        "data": {
+          "username": "Email",
+          "password": "Password",
+          "name_prefix": "Name prefix"
+        },
+        "data_description": {
+          "name_prefix": "Put in front of the device names, for example the name of the location."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Kasa account",
+        "description": "The cloud rejected the login for {username}. Enter the current password.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Login rejected, check email and password.",
+      "cannot_connect": "TP-Link cloud not reachable.",
+      "no_devices": "No KE100 found on this account."
+    },
+    "abort": {
+      "already_configured": "This account is already configured.",
+      "reauth_successful": "Login renewed."
+    }
+  }
+}

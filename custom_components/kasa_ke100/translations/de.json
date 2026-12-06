@@ -1,0 +1,34 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kasa-Konto",
+        "description": "Meldet sich einmal bei der TP-Link-Cloud an. Jede Anmeldung schickt dem Konto eine Sicherheits-E-Mail.",
+        "data": {
+          "username": "E-Mail",
+          "password": "Passwort",
+          "name_prefix": "Namenspräfix"
+        },
+        "data_description": {
+          "name_prefix": "Wird den Gerätenamen vorangestellt, zum Beispiel der Name des Standorts."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Kasa-Konto",
+        "description": "Die Cloud hat die Anmeldung für {username} abgelehnt. Bitte das aktuelle Passwort eingeben.",
+        "data": {
+          "password": "Passwort"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Anmeldung abgelehnt, E-Mail und Passwort prüfen.",
+      "cannot_connect": "TP-Link-Cloud nicht erreichbar.",
+      "no_devices": "Keine KE100 in diesem Konto gefunden."
+    },
+    "abort": {
+      "already_configured": "Dieses Konto ist schon eingerichtet.",
+      "reauth_successful": "Anmeldung erneuert."
+    }
+  }
+}

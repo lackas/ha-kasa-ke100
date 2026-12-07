@@ -8,6 +8,18 @@ from .const import CONF_PREFIX, DOMAIN
 from .coordinator import KasaKe100Coordinator, Ke100State
 
 
+class HubEntity(CoordinatorEntity[KasaKe100Coordinator]):
+    """An entity of the KH100 hub (scenes)."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: KasaKe100Coordinator, hub: str) -> None:
+        """Initialize the entity."""
+        super().__init__(coordinator)
+        self._hub = hub
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, hub)})
+
+
 class Ke100Entity(CoordinatorEntity[KasaKe100Coordinator]):
     """One KE100 thermostat."""
 

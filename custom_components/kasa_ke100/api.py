@@ -316,8 +316,33 @@ class KasaCloud:
         )
         return result.get("requestId")
 
+    async def smarts(self) -> list[dict[str, Any]]:
+        """Return the scenes and automations of the account."""
+        base = await self.discover()
+        smarts: list[dict[str, Any]] = []
+        page = 0
+        while True:
+            result = await self._thing_call(
+                "GET", base, "/v1/smarts", {"page": page, "pageSize": 100}
+            )
+            batch = result.get("data") or []
+            smarts.extend(batch)
+            if len(smarts) >= result.get("total", 0) or not batch:
+                return smarts
+            page += 1
+
+    async def run_smart(self, smart_id: str) -> str | None:
+        """Run a scene, return the cloud's requestId."""
+        result = await self._thing_call(
+            "POST",
+            await self.discover(),
+            f"/v1/smarts/{quote(smart_id, safe='')}/exec",
+            body={},
+        )
+        return result.get("requestId")
+
     async def request_result(self, server: str, request_id: str) -> dict[str, Any]:
-        """Return the outcome of an earlier shadow update."""
+        """Return the outcome of an earlier shadow update or scene run."""
         return await self._thing_call(
             "GET", server, f"/v1/requests/{quote(request_id, safe='')}"
         )

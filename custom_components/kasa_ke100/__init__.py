@@ -12,7 +12,7 @@ from .api import KasaCloud, decode_nickname
 from .const import CONF_PREFIX, CONF_TERMINAL, CONF_TOKEN, DOMAIN
 from .coordinator import KasaKe100ConfigEntry, KasaKe100Coordinator
 
-PLATFORMS = [Platform.CLIMATE, Platform.SENSOR]
+PLATFORMS = [Platform.BUTTON, Platform.CLIMATE, Platform.SENSOR]
 
 # TP-Link's private CA chain from the Kasa APK, the app servers are not publicly signed.
 CA_FILE = Path(__file__).parent / "tplink_ca.pem"

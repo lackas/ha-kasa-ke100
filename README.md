@@ -10,6 +10,11 @@ For each KE100:
 - a temperature sensor
 - a battery sensor
 
+For each KH100 hub:
+
+- a button for every scene in the Kasa app that only sets thermostat temperatures
+- a sensor showing which of these scenes matches the current setpoints
+
 Values update every three minutes. A new setpoint usually reaches the thermostat within a minute.
 
 ## Requirements
@@ -32,7 +37,7 @@ Add **Kasa KE100 (Cloud)** under Settings > Devices & services and log in with t
 
 ## Limitations
 
-- Only the setpoint can be changed. Off, frost protection, schedules, and boost stay in the Kasa app.
+- Only the setpoint can be changed and scenes started. Off, frost protection, schedules, and boost stay in the Kasa app.
 - While frost protection is on, a new setpoint is refused.
 - TP-Link sends a security email on every login. The integration logs in once during setup and again only when the session expires.
 - Your Kasa password is stored in Home Assistant to renew the session.

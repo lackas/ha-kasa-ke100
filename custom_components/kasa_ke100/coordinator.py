@@ -12,7 +12,13 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import KasaCloud, KasaCloudAuthError, KasaCloudError, cloud_base
+from .api import (
+    KasaCloud,
+    KasaCloudAuthError,
+    KasaCloudError,
+    cloud_base,
+    decode_nickname,
+)
 from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
@@ -66,11 +72,73 @@ class Ke100State:
 
 
 @dataclass
+class KasaScene:
+    """A manual Kasa scene that only sets KE100 setpoints."""
+
+    id: str
+    name: str
+    hub: str
+    targets: dict[str, float]
+
+
+@dataclass
 class KasaKe100Data:
     """Everything one poll returns."""
 
     hubs: dict[str, dict[str, Any]]
     trvs: dict[str, Ke100State]
+    scenes: dict[str, KasaScene] = field(default_factory=dict)
+
+    def active_scene(self, hub: str) -> KasaScene | None:
+        """Return the scene of this hub whose setpoints all thermostats have."""
+        for scene in self.scenes.values():
+            if scene.hub == hub and all(
+                self.trvs[name].reported.get(FIELD_TARGET) == target
+                for name, target in scene.targets.items()
+            ):
+                return scene
+        return None
+
+
+def heating_scenes(
+    smarts: list[dict[str, Any]], trvs: dict[str, Ke100State]
+) -> dict[str, KasaScene]:
+    """Pick the manual scenes that only change setpoints of known thermostats.
+
+    Scenes that also switch other devices, run delayed, or start on a schedule are
+    left to the Kasa app, a button could not show what they do.
+    """
+    scenes: dict[str, KasaScene] = {}
+    for smart in smarts:
+        setting = smart.get("actionSetting") or {}
+        actions = setting.get("things") or []
+        if (
+            not smart.get("enabled")
+            or not (smart.get("triggerSetting") or {}).get("isManual")
+            or set(setting) != {"things"}
+            or not actions
+        ):
+            continue
+        targets: dict[str, float] = {}
+        for action in actions:
+            name = action.get("thingName")
+            target = (action.get("stateDesired") or {}).get(FIELD_TARGET)
+            if (
+                name not in trvs
+                or isinstance(target, bool)
+                or not isinstance(target, int | float)
+                or action.get("delaySeconds")
+            ):
+                break
+            targets[name] = float(target)
+        else:
+            scenes[smart["id"]] = KasaScene(
+                id=smart["id"],
+                name=smart.get("name") or smart["id"],
+                hub=trvs[actions[0]["thingName"]].thing["edgeThingName"],
+                targets=targets,
+            )
+    return scenes
 
 
 class KasaKe100Coordinator(DataUpdateCoordinator[KasaKe100Data]):
@@ -118,11 +186,12 @@ class KasaKe100Coordinator(DataUpdateCoordinator[KasaKe100Data]):
                     row = rows.get(name) or {}
                     trvs[name].version = int(row.get("version") or 0)
                     trvs[name].reported = (row.get("state") or {}).get("reported") or {}
+            scenes = heating_scenes(await self.cloud.smarts(), trvs)
         except KasaCloudAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except KasaCloudError as err:
             raise UpdateFailed(str(err)) from err
-        return KasaKe100Data(hubs=hubs, trvs=trvs)
+        return KasaKe100Data(hubs=hubs, trvs=trvs, scenes=scenes)
 
     async def async_set_target(self, name: str, target: float) -> None:
         """Set an absolute Celsius setpoint on one KE100."""
@@ -158,20 +227,49 @@ class KasaKe100Coordinator(DataUpdateCoordinator[KasaKe100Data]):
 
         trv.reported = {**trv.reported, FIELD_TARGET: target}
         self.async_update_listeners()
+        self._confirm_later(trv.server, request_id)
+
+    async def async_run_scene(self, scene_id: str) -> None:
+        """Run a Kasa scene."""
+        scene = self.data.scenes[scene_id]
+        try:
+            request_id = await self.cloud.run_smart(scene_id)
+            server = await self.cloud.discover()
+        except KasaCloudAuthError as err:
+            self.config_entry.async_start_reauth(self.hass)
+            raise HomeAssistantError(str(err)) from err
+        except KasaCloudError as err:
+            raise HomeAssistantError(f"Could not run scene: {err}") from err
+
+        for name, target in scene.targets.items():
+            trv = self.data.trvs[name]
+            trv.reported = {**trv.reported, FIELD_TARGET: target}
+        self.async_update_listeners()
+        self._confirm_later(server, request_id)
+
+    def _confirm_later(self, server: str, request_id: str | None) -> None:
+        """Log what the cloud did not apply, then read the real state."""
 
         async def _confirm(_now: Any) -> None:
             if request_id:
                 try:
-                    result = await self.cloud.request_result(trv.server, request_id)
+                    result = await self.cloud.request_result(server, request_id)
                 except KasaCloudError as err:
                     _LOGGER.debug("Request %s not checkable: %s", request_id, err)
                 else:
-                    if result.get("code") not in (0, None):
-                        _LOGGER.warning(
-                            "Cloud rejected setpoint for %s (code %s)",
-                            name,
-                            result.get("code"),
-                        )
+                    # A scene run answers with one log entry per thermostat.
+                    logs = (result.get("data") or {}).get("logs") or [result]
+                    for log in logs:
+                        if log.get("code") not in (0, None):
+                            thing = (log.get("actionSetting") or {}).get("thing") or {}
+                            _LOGGER.warning(
+                                "Cloud could not apply the change to %s (code %s)",
+                                decode_nickname(
+                                    thing.get("nickname"),
+                                    thing.get("thingName", "a thermostat"),
+                                ),
+                                log.get("code"),
+                            )
             await self.async_request_refresh()
 
         async_call_later(

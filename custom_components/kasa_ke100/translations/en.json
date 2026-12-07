@@ -30,5 +30,15 @@
       "already_configured": "This account is already configured.",
       "reauth_successful": "Login renewed."
     }
+  },
+  "entity": {
+    "sensor": {
+      "active_scene": {
+        "name": "Heating scene",
+        "state": {
+          "manual": "Manual"
+        }
+      }
+    }
   }
 }

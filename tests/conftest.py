@@ -73,8 +73,42 @@ def shadows() -> dict[str, dict]:
     }
 
 
+def scene(smart_id: str, name: str, thing: str, target, manual: bool = True) -> dict:
+    """A Kasa scene that sets one thing."""
+    return {
+        "id": smart_id,
+        "name": name,
+        "enabled": True,
+        "triggerSetting": {"isManual": True} if manual else {"timeSetting": {}},
+        "actionSetting": {
+            "things": [
+                {
+                    "thingName": thing,
+                    "stateDesired": {
+                        "temp_unit": "celsius",
+                        "frost_protection_on": False,
+                        "target_temp": target,
+                    },
+                    "delaySeconds": 0,
+                }
+            ]
+        },
+    }
+
+
 @pytest.fixture
-def mock_cloud(things, shadows):
+def smarts() -> list[dict]:
+    """Two heating scenes, one that switches a plug, one on a schedule."""
+    return [
+        scene("scene-away", "Away", TRV, 15),
+        scene("scene-comfort", "Comfort", TRV, 20),
+        scene("scene-plug", "Lights", "plug-0001", 20),
+        scene("scene-timed", "Morning", TRV, 21, manual=False),
+    ]
+
+
+@pytest.fixture
+def mock_cloud(things, shadows, smarts):
     """Patch the cloud client methods."""
     with (
         patch(
@@ -97,8 +131,21 @@ def mock_cloud(things, shadows):
             "custom_components.kasa_ke100.api.KasaCloud.login",
             AsyncMock(return_value="new-token"),
         ) as login_mock,
+        patch(
+            "custom_components.kasa_ke100.api.KasaCloud.smarts",
+            AsyncMock(return_value=smarts),
+        ),
+        patch(
+            "custom_components.kasa_ke100.api.KasaCloud.run_smart",
+            AsyncMock(return_value="req-2"),
+        ) as run_mock,
     ):
-        yield {"shadows": shadow_mock, "update": update_mock, "login": login_mock}
+        yield {
+            "shadows": shadow_mock,
+            "update": update_mock,
+            "login": login_mock,
+            "run": run_mock,
+        }
 
 
 @pytest.fixture

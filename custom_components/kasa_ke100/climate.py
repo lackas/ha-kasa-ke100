@@ -39,7 +39,7 @@ class Ke100Climate(Ke100Entity, ClimateEntity):
     _attr_hvac_modes = [HVACMode.HEAT]
     _attr_hvac_mode = HVACMode.HEAT
     _attr_supported_features = ClimateEntityFeature.TARGET_TEMPERATURE
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = TEMP_STEP
 
     def __init__(self, coordinator, thing_name: str) -> None:
@@ -48,12 +48,12 @@ class Ke100Climate(Ke100Entity, ClimateEntity):
         self._attr_unique_id = thing_name
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         """Return the measured temperature."""
         return self.trv.reported.get("current_temp")
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         """Return the setpoint."""
         return self.trv.reported.get("target_temp")
 

@@ -1,29 +1,41 @@
 # Kasa KE100 (Cloud) for Home Assistant
 
-Custom integration that controls TP-Link Kasa KE100 radiator thermostats paired to a KH100 hub through the TP-Link cloud. It needs no access to the local network of the hub, which makes it useful for homes you look after remotely. For thermostats on your own network, the built-in TP-Link Smart Home integration is the better choice.
+Control TP-Link Kasa KE100 radiator thermostats through the TP-Link cloud. The KH100 hub does not have to be on the same network as Home Assistant, so this works for a second home or a relative's flat. On the same network, use the built-in TP-Link Smart Home integration instead.
 
-Each KE100 becomes a climate entity (setpoint, measured temperature, heating state) with a temperature and a battery sensor. The integration polls the cloud every three minutes.
+## What you get
+
+For each KE100:
+
+- a climate entity with current temperature, setpoint, and whether it is heating
+- a temperature sensor
+- a battery sensor
+
+Values update every three minutes. A new setpoint usually reaches the thermostat within a minute.
+
+## Requirements
+
+- KE100 thermostats paired to a KH100 hub
+- the Kasa account the hub belongs to
+- Home Assistant 2026.12 or newer
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation
 
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=lackas&repository=ha-kasa-ke100&category=integration)
 
-Open the repository in the Marketplace of your Home Assistant with the badge above and install it, or copy `custom_components/kasa_ke100` into the `custom_components` folder of your configuration and restart Home Assistant.
+Or copy `custom_components/kasa_ke100` into your `custom_components` folder and restart Home Assistant.
 <!-- ha-marketplace:exclude-end -->
 
 ## Setup
 
-Add the integration under Settings > Devices & services and log in with the Kasa account that owns the hub. The optional name prefix is put in front of every device name, which keeps entity IDs apart from the rooms of your own home.
+Add **Kasa KE100 (Cloud)** under Settings > Devices & services and log in with the Kasa account. The optional name prefix goes in front of every device name.
 
 ## Limitations
 
-Only the setpoint can be changed. Off, frost protection, schedules, and boost stay in the Kasa app. A setpoint is refused while frost protection is on, because the write would switch it off.
+- Only the setpoint can be changed. Off, frost protection, schedules, and boost stay in the Kasa app.
+- While frost protection is on, a new setpoint is refused.
+- TP-Link sends a security email on every login. The integration logs in once during setup and again only when the session expires.
+- Your Kasa password is stored in Home Assistant to renew the session.
+- The integration uses the unofficial cloud API of the Kasa app, which TP-Link can change at any time.
 
-TP-Link sends the account a security email on every login. The integration logs in once during setup and again only when the cloud reports the token as expired, at most once an hour. The password is stored in the config entry for that purpose.
-
-The cloud API is not documented by TP-Link. It was reconstructed from the Kasa Android app for interoperability and may change without notice. This project is not affiliated with or endorsed by TP-Link. Kasa and TP-Link are trademarks of their owners.
-
-## License
-
-Apache License 2.0, see `LICENSE`.
+Not affiliated with TP-Link. Apache License 2.0.

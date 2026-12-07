@@ -1,10 +1,14 @@
 {
   "domain": "kasa_ke100",
   "name": "Kasa KE100 (Cloud)",
-  "codeowners": [],
+  "codeowners": [
+    "@lackas"
+  ],
   "config_flow": true,
+  "documentation": "https://github.com/lackas/ha-kasa-ke100",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/lackas/ha-kasa-ke100/issues",
   "requirements": [],
   "version": "0.1.0"
 }

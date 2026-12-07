@@ -121,3 +121,38 @@ async def test_relogin_cooldown() -> None:
     ):
         await cloud.shadows("https://a.tplinkcloud.com", ["t"])
     login.assert_not_awaited()
+
+
+async def test_login_email_challenge():
+    """Match the account API's nested error and case-sensitive wire keys."""
+    from custom_components.kasa_ke100.api import EmailCodeRequired
+
+    cloud = make_cloud(FakeSession([]))
+    region = "https://example.tplinkcloud.com"
+    answers = [
+        {
+            "error_code": 0,
+            "result": {
+                "errorCode": "-20677",
+                "MFAProcessId": "id",
+                "supportedMFATypes": [2],
+            },
+        },
+        {"error_code": 0},
+        {"error_code": 0, "result": {"errorCode": "0", "token": "verified"}},
+    ]
+    with (
+        patch.object(cloud, "_regional_url", AsyncMock(return_value=region)),
+        patch.object(cloud, "_signed_post", AsyncMock(side_effect=answers)) as post,
+    ):
+        with pytest.raises(EmailCodeRequired) as caught:
+            await cloud.login()
+        await cloud.send_email_code(caught.value)
+        assert await cloud.verify_email_code(caught.value, "001234") == "verified"
+        _, send, verify = post.await_args_list
+        assert send.args[0:2] == (region, "/api/v2/account/getEmailVC4TerminalMFA")
+        assert send.args[2]["terminalUUID"] == "term"
+        assert verify.args[0:2] == (region, "/api/v2/account/checkMFACodeAndLogin")
+        assert verify.args[2]["MFAType"] == 2
+        assert verify.args[2]["MFAProcessId"] == "id"
+        assert verify.args[2]["code"] == "001234"

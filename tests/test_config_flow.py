@@ -94,3 +94,36 @@ async def test_reauth(
     assert result["reason"] == "reauth_successful"
     assert config_entry.data[CONF_PASSWORD] == "new"
     assert config_entry.data[CONF_TOKEN] == "new-token"
+
+
+async def test_email_challenge(hass, mock_cloud):
+    """Retry a mistyped code without a second password login or email."""
+    from custom_components.kasa_ke100.api import EmailCodeRequired, KasaCloud
+
+    challenge = EmailCodeRequired("https://test.tplinkcloud.com", "process")
+    mock_cloud["login"].side_effect = challenge
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    with (
+        patch.object(KasaCloud, "send_email_code", new_callable=AsyncMock) as send,
+        patch.object(KasaCloud, "verify_email_code", new_callable=AsyncMock) as verify,
+        patch("custom_components.kasa_ke100.async_setup_entry", return_value=True),
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], INPUT
+        )
+        assert result["step_id"] == "email_code"
+        verify.side_effect = [KasaCloudAuthError("invalid"), "verified"]
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"code": "001234"}
+        )
+        assert result["errors"] == {"base": "invalid_code"}
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"code": "001235"}
+        )
+        assert result["data"][CONF_TOKEN] == "verified"
+        assert "code" not in result["data"]
+        verify.assert_awaited_with(challenge, "001235")
+        send.assert_awaited_once_with(challenge)
+        mock_cloud["login"].assert_awaited_once()

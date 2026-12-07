@@ -19,16 +19,26 @@
         "data": {
           "password": "Password"
         }
+      },
+      "email_code": {
+        "title": "Email verification",
+        "description": "Enter the verification code TP-Link emailed you.",
+        "data": {
+          "code": "Code"
+        }
       }
     },
     "error": {
       "invalid_auth": "Login rejected, check email and password.",
       "cannot_connect": "TP-Link cloud not reachable.",
-      "no_devices": "No KE100 found on this account."
+      "no_devices": "No KE100 found on this account.",
+      "invalid_code": "Code rejected. Check the code or restart login if it has expired."
     },
     "abort": {
       "already_configured": "This account is already configured.",
-      "reauth_successful": "Login renewed."
+      "reauth_successful": "Login renewed.",
+      "no_devices": "No KE100 found on this account.",
+      "cannot_connect": "TP-Link cloud not reachable."
     }
   },
   "entity": {

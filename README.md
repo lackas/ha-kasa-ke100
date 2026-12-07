@@ -40,6 +40,7 @@ Add **Kasa KE100 (Cloud)** under Settings > Devices & services and log in with t
 - Only the setpoint can be changed and scenes started. Off, frost protection, schedules, and boost stay in the Kasa app.
 - While frost protection is on, a new setpoint is refused.
 - TP-Link sends a security email on every login. The integration logs in once during setup and again only when the session expires.
+- If TP-Link asks for email verification, Home Assistant shows a field for the code during setup.
 - Your Kasa password is stored in Home Assistant to renew the session.
 - The integration uses the unofficial cloud API of the Kasa app, which TP-Link can change at any time.
 

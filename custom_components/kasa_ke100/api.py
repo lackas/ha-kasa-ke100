@@ -43,6 +43,23 @@ class KasaCloudAuthError(KasaCloudError):
     """The credentials were rejected."""
 
 
+class EmailCodeRequired(KasaCloudAuthError):
+    """The password login must be completed with an email code."""
+
+    def __init__(self, regional: str, process_id: str) -> None:
+        super().__init__("Email verification required")
+        self.regional = regional
+        self.process_id = process_id
+
+
+def account_code(response: dict) -> str:
+    """V2 carries business errors inside an otherwise successful response."""
+    outer = response.get("error_code")
+    if str(outer) != "0":
+        return str(outer)
+    return str((response.get("result") or {}).get("errorCode", 0))
+
+
 def cloud_base(url: str) -> str:
     """Return url as a base URL, refusing anything that is not a TP-Link cloud host."""
     parsed = urlsplit(url or "")
@@ -175,11 +192,53 @@ class KasaCloud:
                 "terminalMeta": "Pixel",
             },
         )
-        if result.get("error_code") != 0:
-            raise KasaCloudAuthError(
-                f"Login rejected (code {result.get('error_code')}: {result.get('msg')})"
-            )
-        self.token = result["result"]["token"]
+        details = result.get("result") or {}
+        if account_code(result) == "-20677" and details.get("MFAProcessId"):
+            methods = details.get("supportedMFATypes")
+            if methods and 2 not in methods:
+                raise KasaCloudAuthError("Email verification unavailable")
+            raise EmailCodeRequired(regional, details["MFAProcessId"])
+        return await self._accept_login(result)
+
+    async def send_email_code(self, challenge: EmailCodeRequired) -> None:
+        """Request one email for the same account and terminal."""
+        result = await self._signed_post(
+            challenge.regional,
+            "/api/v2/account/getEmailVC4TerminalMFA",
+            {
+                "appType": APP_TYPE,
+                "cloudUserName": self._username,
+                "cloudPassword": self._password,
+                "terminalUUID": self._terminal,
+            },
+        )
+        if account_code(result) != "0":
+            raise KasaCloudError("Could not request verification email")
+
+    async def verify_email_code(self, challenge: EmailCodeRequired, code: str) -> str:
+        """Complete the current login without sending another email."""
+        result = await self._signed_post(
+            challenge.regional,
+            "/api/v2/account/checkMFACodeAndLogin",
+            {
+                "appType": APP_TYPE,
+                "cloudUserName": self._username,
+                "MFAProcessId": challenge.process_id,
+                "MFAType": 2,
+                "code": code,
+                "terminalBindEnabled": True,
+                "supportBindAccount": False,
+            },
+        )
+        return await self._accept_login(result)
+
+    async def _accept_login(self, result: dict) -> str:
+        if account_code(result) != "0":
+            raise KasaCloudAuthError("Login rejected")
+        token = (result.get("result") or {}).get("token")
+        if not isinstance(token, str) or not token:
+            raise KasaCloudError("Login response missing token")
+        self.token = token
         if self._on_token:
             outcome = self._on_token(self.token)
             if outcome is not None:

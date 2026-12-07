@@ -5,7 +5,7 @@ import logging
 from typing import Any
 import uuid
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers.selector import (
     TextSelector,
@@ -15,7 +15,7 @@ from homeassistant.helpers.selector import (
 import voluptuous as vol
 
 from . import create_cloud, ssl_context
-from .api import KasaCloudAuthError, KasaCloudError
+from .api import EmailCodeRequired, KasaCloudAuthError, KasaCloudError
 from .const import CONF_PREFIX, CONF_TERMINAL, CONF_TOKEN, DOMAIN, MODEL_TRV
 
 _LOGGER = logging.getLogger(__name__)
@@ -23,29 +23,64 @@ _LOGGER = logging.getLogger(__name__)
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
+class NoDevices(Exception):
+    """Account contains no KE100."""
+
+
 class KasaKe100ConfigFlow(ConfigFlow, domain=DOMAIN):
     """Log in once and store the token; the password is kept for an expired token."""
 
     VERSION = 1
 
-    async def _login(
-        self, data: dict[str, Any]
-    ) -> tuple[dict[str, str], dict[str, Any]]:
-        """Log in and check the account has KE100. Returns (errors, entry data)."""
+    async def _login(self, data: dict[str, Any]) -> ConfigFlowResult:
+        self._data = data
         ctx = await self.hass.async_add_executor_job(ssl_context)
-        cloud = create_cloud(self.hass, {**data, CONF_TOKEN: None}, ctx, None)
+        self._cloud = create_cloud(self.hass, {**data, CONF_TOKEN: None}, ctx, None)
         try:
-            token = await cloud.login()
-            things = await cloud.things()
-        except KasaCloudAuthError as err:
-            _LOGGER.warning("Kasa login failed: %s", err)
-            return {"base": "invalid_auth"}, {}
-        except KasaCloudError as err:
-            _LOGGER.warning("Kasa cloud unreachable: %s", err)
-            return {"base": "cannot_connect"}, {}
+            token = await self._cloud.login()
+        except EmailCodeRequired as challenge:
+            self._challenge = challenge
+            await self._cloud.send_email_code(challenge)
+            return await self.async_step_email_code()
+        return await self._finish(token)
+
+    async def _finish(self, token: str) -> ConfigFlowResult:
+        things = await self._cloud.things()
         if not any((t.get("model") or "").startswith(MODEL_TRV) for t in things):
-            return {"base": "no_devices"}, {}
-        return {}, {**data, CONF_TOKEN: token}
+            raise NoDevices
+        data = {**self._data, CONF_TOKEN: token}
+        if self.source == SOURCE_REAUTH:
+            return self.async_update_reload_and_abort(
+                self._get_reauth_entry(), data=data
+            )
+        return self.async_create_entry(
+            title=data[CONF_PREFIX] or data[CONF_USERNAME], data=data
+        )
+
+    async def async_step_email_code(self, user_input=None) -> ConfigFlowResult:
+        """Keep the original challenge across manual code entry attempts."""
+        errors = {}
+        if user_input is not None:
+            try:
+                token = await self._cloud.verify_email_code(
+                    self._challenge, user_input["code"].strip()
+                )
+            except KasaCloudAuthError:
+                errors["base"] = "invalid_code"
+            except KasaCloudError:
+                errors["base"] = "cannot_connect"
+            else:
+                try:
+                    return await self._finish(token)
+                except NoDevices:
+                    return self.async_abort(reason="no_devices")
+                except KasaCloudError:
+                    return self.async_abort(reason="cannot_connect")
+        return self.async_show_form(
+            step_id="email_code",
+            data_schema=vol.Schema({vol.Required("code"): PASSWORD}),
+            errors=errors,
+        )
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -61,11 +96,14 @@ class KasaKe100ConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_PREFIX: user_input.get(CONF_PREFIX, "").strip(),
                 CONF_TERMINAL: str(uuid.uuid4()),
             }
-            errors, entry_data = await self._login(data)
-            if not errors:
-                return self.async_create_entry(
-                    title=data[CONF_PREFIX] or data[CONF_USERNAME], data=entry_data
-                )
+            try:
+                return await self._login(data)
+            except KasaCloudAuthError:
+                errors["base"] = "invalid_auth"
+            except KasaCloudError:
+                errors["base"] = "cannot_connect"
+            except NoDevices:
+                errors["base"] = "no_devices"
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(
@@ -94,11 +132,16 @@ class KasaKe100ConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         entry = self._get_reauth_entry()
         if user_input is not None:
-            errors, entry_data = await self._login(
-                {**entry.data, CONF_PASSWORD: user_input[CONF_PASSWORD]}
-            )
-            if not errors:
-                return self.async_update_reload_and_abort(entry, data=entry_data)
+            try:
+                return await self._login(
+                    {**entry.data, CONF_PASSWORD: user_input[CONF_PASSWORD]}
+                )
+            except KasaCloudAuthError:
+                errors["base"] = "invalid_auth"
+            except KasaCloudError:
+                errors["base"] = "cannot_connect"
+            except NoDevices:
+                errors["base"] = "no_devices"
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=vol.Schema({vol.Required(CONF_PASSWORD): PASSWORD}),

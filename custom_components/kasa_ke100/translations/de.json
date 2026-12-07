@@ -19,16 +19,26 @@
         "data": {
           "password": "Passwort"
         }
+      },
+      "email_code": {
+        "title": "E-Mail-Code",
+        "description": "Gib den von TP-Link per E-Mail gesendeten Code ein.",
+        "data": {
+          "code": "Code"
+        }
       }
     },
     "error": {
       "invalid_auth": "Anmeldung abgelehnt, E-Mail und Passwort prüfen.",
       "cannot_connect": "TP-Link-Cloud nicht erreichbar.",
-      "no_devices": "Keine KE100 in diesem Konto gefunden."
+      "no_devices": "Keine KE100 in diesem Konto gefunden.",
+      "invalid_code": "Code abgelehnt. Prüfe den Code. Ist er abgelaufen, starte die Anmeldung erneut."
     },
     "abort": {
       "already_configured": "Dieses Konto ist schon eingerichtet.",
-      "reauth_successful": "Anmeldung erneuert."
+      "reauth_successful": "Anmeldung erneuert.",
+      "no_devices": "Keine KE100 in diesem Konto gefunden.",
+      "cannot_connect": "TP-Link-Cloud nicht erreichbar."
     }
   },
   "entity": {

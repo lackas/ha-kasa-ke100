@@ -9,7 +9,7 @@ CONF_PREFIX = "name_prefix"
 DEFAULT_SCAN_INTERVAL = 180  # seconds; the shadow only changes every few minutes
 
 # App identity (identifies the Kasa app, not the user) and signing keys, public from
-# piekstra/tplink-cloud-api and matching the APK. See docs/kasa-app-analyse.md.
+# piekstra/tplink-cloud-api and matching the APK.
 APP_TYPE = "Kasa_Android_Mix"
 APP_VER = "3.4.451"
 ACCESS_KEY = "e37525375f8845999bcc56d5e6faa76d"
@@ -32,7 +32,7 @@ MODEL_TRV = "KE100"
 RELOGIN_COOLDOWN = 3600  # seconds
 
 # Shadow desired fields: the device only applies a setpoint when all three are present
-# (target_temp alone is stored but ignored). See docs/kasa-app-analyse.md.
+# (target_temp alone is stored but ignored).
 FIELD_TARGET = "target_temp"
 FIELD_UNIT = "temp_unit"
 FIELD_FROST = "frost_protection_on"
